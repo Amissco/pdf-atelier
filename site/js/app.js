@@ -126,7 +126,7 @@ function updateUI() {
   $("#welcome").hidden = has;
   $("#sidebar").hidden = !has;
   viewer.hidden = !has;
-  for (const id of ["#btn-save", "#btn-zoom-in", "#btn-zoom-out", "#btn-fit", "#btn-date", "#btn-sign",
+  for (const id of ["#btn-save", "#btn-close", "#btn-zoom-in", "#btn-zoom-out", "#btn-fit", "#btn-date", "#btn-sign",
                     "#btn-rotate", "#btn-blank", "#btn-image-page"]) $(id).disabled = !has;
   for (const b of $$(".tool")) {
     b.disabled = !has;
@@ -1241,6 +1241,22 @@ $("#file-add").addEventListener("change", async (e) => {
   await addFiles(files);
 });
 $("#btn-save").addEventListener("click", save);
+async function closeDoc() {
+  if (!doc.pageCount) return;
+  finishEditing();
+  if (!(await confirmDiscard())) return;
+  doc = new AtelierDocument();
+  selectedPages.clear();
+  selectedOverlays.clear();
+  clearTextSelection();
+  previewCache.clear();
+  currentPage = 0;
+  rebuild();
+  rebuildThumbs();
+  updateUI();
+  status("Document fermé.");
+}
+$("#btn-close").addEventListener("click", closeDoc);
 $("#btn-image-page").addEventListener("click", () => $("#file-image").click());
 $("#file-image").addEventListener("change", async (e) => {
   const file = e.target.files[0];
