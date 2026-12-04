@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Garantie technique : la page ne peut rien envoyer ailleurs que vers ce site, qui n'est qu'un hébergement de fichiers. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>PDF Atelier — éditeur PDF en ligne, vos fichiers restent chez vous</title>
+<meta name="description" content="Fusionner, réorganiser, signer, annoter et effacer du texte dans vos PDF, directement dans le navigateur. Rien n'est envoyé sur internet.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <header class="bars">
+    <div class="bar" role="toolbar" aria-label="Principal">
+      <button id="btn-open" title="Ouvrir un ou plusieurs PDF (plusieurs = fusionnés dans l'ordre) — Ctrl+O">Ouvrir</button>
+      <button id="btn-add" title="Ajouter des PDF ou des images à la fin du document">Ajouter un PDF</button>
+      <button id="btn-save" class="primary-soft" title="Télécharger une copie modifiée (le fichier d'origine n'est pas touché) — Ctrl+S">Enregistrer</button>
+      <span class="sep"></span>
+      <button id="btn-undo" title="Annuler — Ctrl+Z">Annuler</button>
+      <button id="btn-redo" title="Rétablir — Ctrl+Y">Rétablir</button>
+      <span class="sep"></span>
+      <button id="btn-zoom-out" title="Réduire — Ctrl+−">Zoom −</button>
+      <span id="zoom-label" class="label">100 %</span>
+      <button id="btn-zoom-in" title="Agrandir — Ctrl++">Zoom +</button>
+      <button id="btn-fit" title="Ajuster à la largeur">Largeur</button>
+      <span class="spacer"></span>
+      <button id="btn-theme" title="Changer le thème : comme l'ordinateur → clair → sombre">Thème : automatique</button>
+      <button id="btn-help" title="Aide — F1">Aide</button>
+    </div>
+    <div class="bar" role="toolbar" aria-label="Outils">
+      <button class="tool" data-tool="select" title="Sélectionner et déplacer les éléments ajoutés">Déplacer</button>
+      <button class="tool" data-tool="text" title="Ajouter du texte : cliquez sur la page">Texte</button>
+      <button id="btn-date" title="Ajouter la date (format au choix)">Date</button>
+      <button id="btn-sign" title="Placer votre signature (importée d'une photo ou d'un scan)">Signature</button>
+      <span class="sep"></span>
+      <button class="tool" data-tool="textsel" title="Sélectionner du texte déjà dans le PDF pour l'effacer ou le modifier">Modifier le texte du PDF</button>
+      <button class="tool" data-tool="erase" title="Effacer tout ce qui est dans un rectangle">Gomme (zone)</button>
+      <span class="sep"></span>
+      <div class="format" id="format-bar">
+        <select id="fmt-font" title="Police"></select>
+        <label class="size" title="Taille du texte"><input id="fmt-size" type="number" min="4" max="200" step="1"> pt</label>
+        <input id="fmt-color" type="color" title="Couleur du texte">
+        <button id="fmt-bold" class="toggle" title="Gras"><b>G</b></button>
+        <button id="fmt-italic" class="toggle" title="Italique"><i>I</i></button>
+        <button class="toggle align" data-align="left" title="Aligner à gauche"><svg viewBox="0 0 16 16"><path d="M2 3h12M2 6.5h8M2 10h12M2 13.5h8"/></svg></button>
+        <button class="toggle align" data-align="center" title="Centrer"><svg viewBox="0 0 16 16"><path d="M2 3h12M4 6.5h8M2 10h12M4 13.5h8"/></svg></button>
+        <button class="toggle align" data-align="right" title="Aligner à droite"><svg viewBox="0 0 16 16"><path d="M2 3h12M6 6.5h8M2 10h12M6 13.5h8"/></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="workspace">
+    <section id="welcome">
+      <div class="welcome-box">
+        <img src="icon.svg" alt="" class="logo">
+        <h1>PDF Atelier</h1>
+        <p class="hint">Ouvrez un ou plusieurs PDF, ou glissez-les dans cette fenêtre.</p>
+        <button id="btn-open-big" class="big">Ouvrir des PDF…</button>
+        <p class="privacy"><strong>Vos fichiers restent sur votre ordinateur : tout se passe dans votre navigateur, rien n'est envoyé sur internet.</strong></p>
+        <p class="hint small">Fusionner · réorganiser les pages · texte, date et signature · effacer vraiment du texte · gomme · rotation · extraire des pages</p>
+        <p class="hint small">Le fichier d'origine n'est jamais modifié : « Enregistrer » télécharge une copie « … - modifié.pdf ».</p>
+      </div>
+    </section>
+
+    <aside id="sidebar" hidden>
+      <div class="side-title">Pages — glissez pour réorganiser</div>
+      <ol id="thumbs" aria-label="Pages"></ol>
+      <div class="side-buttons">
+        <button id="btn-rotate" title="Tourner les pages sélectionnées (ou la page affichée) d'un quart de tour — Ctrl+R">Tourner ↻</button>
+        <button id="btn-delete-pages" title="Supprimer les pages sélectionnées (touche Suppr)">Supprimer</button>
+        <button id="btn-blank" title="Insérer une page blanche après la page sélectionnée">Page blanche</button>
+        <button id="btn-image-page" title="Insérer une image (scan, photo) comme nouvelle page">Image</button>
+        <button id="btn-extract" class="wide" title="Télécharger seulement les pages sélectionnées — Ctrl+E">Extraire les pages choisies</button>
+      </div>
+    </aside>
+
+    <section id="viewer" hidden tabindex="0" aria-label="Pages du document">
+      <div id="pages"></div>
+    </section>
+  </main>
+
+  <footer id="status">
+    <span id="status-msg">Chargement du moteur PDF…</span>
+    <span id="page-label"></span>
+    <a href="https://github.com/Amissco/pdf-atelier" id="source-link" target="_blank" rel="noopener" title="Code source du site (licence AGPL)">Code source</a>
+  </footer>
+</div>
+
+<div id="selbar" hidden>
+  <button id="sel-erase" title="Effacer vraiment ce texte du fichier">Effacer</button>
+  <button id="sel-edit" title="Remplacer ce texte">Modifier…</button>
+</div>
+
+<div id="drop-hint" hidden>Déposez vos PDF ou images ici</div>
+
+<input id="file-open" type="file" accept="application/pdf,.pdf,image/*" multiple hidden>
+<input id="file-add" type="file" accept="application/pdf,.pdf,image/*" multiple hidden>
+<input id="file-image" type="file" accept="image/*" hidden>
+<input id="file-sign" type="file" accept="image/*" hidden>
+
+<!-- Boîtes de dialogue -->
+<dialog id="dlg-message">
+  <form method="dialog">
+    <h2 id="msg-title">PDF Atelier</h2>
+    <p id="msg-text"></p>
+    <div class="buttons" id="msg-buttons"></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-password">
+  <form method="dialog">
+    <h2>PDF protégé</h2>
+    <p id="pw-text"></p>
+    <input id="pw-input" type="password" autocomplete="off" aria-label="Mot de passe">
+    <p id="pw-error" class="error" hidden>Mot de passe incorrect.</p>
+    <div class="buttons"><button value="ok" class="primary">Ouvrir</button><button value="cancel" formnovalidate>Annuler</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-date">
+  <form method="dialog">
+    <h2>Ajouter la date</h2>
+    <label>Date <input id="date-input" type="date"></label>
+    <fieldset id="date-formats"><legend>Format</legend></fieldset>
+    <label id="date-city-row">Ville <input id="date-city" type="text" placeholder="Votre ville"></label>
+    <p class="preview-line">Aperçu : <strong id="date-preview"></strong></p>
+    <div class="buttons"><button value="ok" class="primary">Placer sur la page</button><button value="cancel" formnovalidate>Annuler</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-sign-pick">
+  <form method="dialog">
+    <h2 id="pick-title">Signer</h2>
+    <p id="pick-hint">Choisissez votre signature (double-clic pour la placer) :</p>
+    <ul id="sign-list"></ul>
+    <p class="hint small">Vos signatures sont gardées uniquement dans ce navigateur, sur cet ordinateur.</p>
+    <div class="buttons left">
+      <button type="button" id="pick-import">Importer une nouvelle signature…</button>
+      <button type="button" id="pick-delete">Supprimer</button>
+    </div>
+    <div class="buttons"><button value="ok" id="pick-ok" class="primary">Placer sur la page</button><button value="cancel" id="pick-cancel" formnovalidate>Annuler</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-sign-import">
+  <form method="dialog">
+    <h2>Importer ma signature</h2>
+    <p>Choisissez une photo ou un scan de votre signature sur papier blanc. Le fond est retiré automatiquement.</p>
+    <button type="button" id="imp-choose">Choisir une image…</button>
+    <div id="imp-preview" class="checker"><span>Aucune image choisie</span></div>
+    <label class="slider">Sensibilité <input id="imp-sens" type="range" min="0" max="100" value="50"></label>
+    <div class="inks">Couleur de l'encre :
+      <label><input type="radio" name="ink" value="original" checked> D'origine</label>
+      <label><input type="radio" name="ink" value="black"> Noir</label>
+      <label><input type="radio" name="ink" value="blue"> Bleu</label>
+    </div>
+    <p id="imp-error" class="error" hidden></p>
+    <div class="buttons"><button value="ok" id="imp-ok" class="primary" disabled>Enregistrer la signature</button><button value="cancel" formnovalidate>Annuler</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-edit">
+  <form method="dialog">
+    <h2>Modifier le texte</h2>
+    <p class="hint">Texte d'origine : <span id="edit-original"></span></p>
+    <textarea id="edit-input" rows="3"></textarea>
+    <p class="hint small">L'ancien texte est vraiment effacé du fichier, le nouveau est écrit à la même place.</p>
+    <div class="buttons"><button value="ok" class="primary">Remplacer</button><button value="cancel" formnovalidate>Annuler</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-help">
+  <form method="dialog">
+    <h2>Aide rapide</h2>
+    <ul class="help">
+      <li><b>Ouvrir / fusionner</b> : « Ouvrir… » avec plusieurs fichiers, « Ajouter un PDF… », ou glissez des fichiers dans la fenêtre.</li>
+      <li><b>Pages</b> : glissez les miniatures pour les réorganiser ; Suppr pour supprimer ; Ctrl+clic pour en choisir plusieurs.</li>
+      <li><b>Écrire</b> : outil « Texte » puis clic sur la page (ou double-clic sur la page).</li>
+      <li><b>Modifier un élément ajouté</b> : double-clic dessus ; glissez-le pour le déplacer ; le carré bleu change sa taille.</li>
+      <li><b>Texte déjà dans le PDF</b> : « Modifier le texte du PDF », glissez sur le texte, puis « Effacer » ou « Modifier… ». Le texte est vraiment retiré du fichier.</li>
+      <li><b>Gomme</b> : tracez un rectangle, tout ce qu'il contient disparaît.</li>
+      <li><b>Enregistrer</b> (Ctrl+S) : télécharge « nom - modifié.pdf ». Le fichier d'origine n'est jamais modifié.</li>
+      <li>Ctrl+Z annule, Ctrl+Y rétablit, Ctrl+molette zoome, Début / Fin : première / dernière page.</li>
+    </ul>
+    <p class="privacy"><strong>Vos fichiers restent sur votre ordinateur : tout se passe dans votre navigateur, rien n'est envoyé sur internet.</strong></p>
+    <div class="buttons"><button value="ok" class="primary">OK</button></div>
+  </form>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
