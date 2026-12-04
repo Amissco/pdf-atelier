@@ -11,6 +11,8 @@ la page d'envoyer des données ailleurs.
 
 C'est la version web de mon application de bureau *PDF Atelier* (Windows, Python / PySide6 / PyMuPDF).
 
+![Signer et dater un contrat](captures/2-signer-et-dater.png)
+
 ## Fonctionnalités
 
 - Ouvrir et **fusionner** plusieurs PDF (et des images, ajoutées comme pages)
@@ -36,7 +38,7 @@ C'est la version web de mon application de bureau *PDF Atelier* (Windows, Python
   l'écran est rendu par MuPDF lui-même : ce qu'on voit est ce qui est enregistré
 - Détourage de la signature : estimation locale du papier (filtre maximum puis flou), seuil progressif
   réglable et filtre médian, le tout en JavaScript sur les pixels de l'image
-- Tests du moteur avec `node --test` (`npm test`)
+- Tests du moteur avec `node --test` (`npm test`) ; captures d'écran produites par `tests/captures.mjs` (Edge sans fenêtre piloté par le protocole DevTools)
 
 ## Lancer en local
 
