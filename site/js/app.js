@@ -136,6 +136,7 @@ function updateUI() {
   const hasSel = has && selectedPages.size > 0;
   $("#btn-delete-pages").disabled = !hasSel;
   $("#btn-extract").disabled = !hasSel;
+  $("#btn-del-item").disabled = !(has && selectedOverlays.size > 0);
   $("#btn-undo").disabled = !(doc.canUndo() || editing);
   $("#btn-redo").disabled = !doc.canRedo();
   $("#zoom-label").textContent = `${Math.round((zoom / ZOOM_100) * 100)} %`;
@@ -390,12 +391,14 @@ function selectOverlay(id, add = false) {
   selectedOverlays.add(id);
   overlayEl(id)?.classList.add("selected");
   syncFormatBar();
+  $("#btn-del-item").disabled = false;
 }
 
 function clearOverlaySelection() {
   for (const id of selectedOverlays) overlayEl(id)?.classList.remove("selected");
   selectedOverlays.clear();
   syncFormatBar();
+  $("#btn-del-item").disabled = true;
 }
 
 function placeNewOverlay(i, ov) {
@@ -1427,7 +1430,7 @@ function fillSignList(selectId = null) {
     li.textContent = "Aucune signature enregistrée pour l'instant : importez une photo ou un scan.";
     list.append(li);
   }
-  for (const s of signs) {
+  for (const s of [...signs].reverse()) { // la plus récente d'abord
     const li = document.createElement("li");
     li.dataset.id = s.id;
     const img = document.createElement("img");
@@ -1441,7 +1444,7 @@ function fillSignList(selectId = null) {
     });
     list.append(li);
   }
-  choosePick(selectId ?? signs[0]?.id ?? null);
+  choosePick(selectId ?? signs[signs.length - 1]?.id ?? null);
 }
 
 function choosePick(id) {
@@ -1599,6 +1602,7 @@ function imageDataToCanvas(img) {
 }
 
 $("#btn-sign").addEventListener("click", () => openSignaturePicker());
+$("#btn-del-item").addEventListener("click", () => { finishEditing(); deleteSelectedOverlays(); });
 
 // ---------------------------------------------------------------- clavier
 document.addEventListener("keydown", (e) => {
